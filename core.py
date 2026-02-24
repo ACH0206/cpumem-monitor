@@ -11,19 +11,26 @@ cpu_gauge = Gauge('cpu_usage_percent', 'CPU usage %')
 ram_gauge = Gauge('ram_usage_percent', 'RAM usage %')
 
 # Shared latest snapshot
-stats = {'cpu': 0.0, 'ram': 0.0, 'history': []}
+stats = {'cpu': 0.0, 'ram': 0.0, 'cores': [], 'mem': {}, 'uptime': 0, 'history': []}
 HISTORY_MAX = 60
 
 def collect_metrics():
     '''Background thread: sample CPU/RAM every 1 second.'''
     while True:
         cpu = psutil.cpu_percent(interval=1)
-        ram = psutil.virtual_memory().percent
+        cores = psutil.cpu_percent(percpu=True)
+        ram = psutil.virtual_memory()
         cpu_gauge.set(cpu)
-        ram_gauge.set(ram)
+        ram_gauge.set(ram.percent)
         stats['cpu'] = cpu
-        stats['ram'] = ram
-        stats['history'].append({'ts': time.time(), 'cpu': cpu, 'ram': ram})
+        stats['ram'] = ram.percent
+        stats['cores'] = cores
+        stats['mem'] = {
+            'used': round(ram.used / (1024**3), 1),
+            'total': round(ram.total / (1024**3), 1)
+        }
+        stats['uptime'] = int(time.time() - psutil.boot_time())
+        stats['history'].append({'ts': time.time(), 'cpu': cpu, 'ram': ram.percent})
         if len(stats['history']) > HISTORY_MAX:
             stats['history'] = stats['history'][-HISTORY_MAX:]
 

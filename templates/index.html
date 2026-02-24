@@ -1,55 +1,65 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>CPU &amp; RAM Monitor</title>
+<html><head><meta charset="UTF-8"><title>System Monitor</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{background:#0f1117;color:#e0e0e0;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:24px}
-  h1{font-size:1.4rem;margin-bottom:18px;color:#8b9dc3}
-  .cards{display:flex;gap:16px;margin-bottom:20px}
-  .card{background:#1a1d28;border-radius:10px;padding:18px 28px;text-align:center;min-width:140px}
-  .card .label{font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:#666}
-  .card .value{font-size:2.2rem;font-weight:700;margin-top:4px}
-  .cpu-val{color:#4fc3f7}.ram-val{color:#ab47bc}
-  canvas{background:#1a1d28;border-radius:10px;max-width:720px;width:100%}
-</style>
-</head>
+  body{background:#111;color:#eee;font-family:system-ui,sans-serif;padding:24px;max-width:840px;margin:0 auto}
+  header{display:flex;justify-content:space-between;margin-bottom:20px}
+  h1{font-size:1rem;font-weight:400;text-transform:uppercase;letter-spacing:1px}
+  .sub{font-size:.7rem;color:#555} .row{display:flex;gap:14px;margin-bottom:16px}
+  .box{flex:1;background:#1a1a1a;border:1px solid #272727;border-radius:8px;padding:16px}
+  .label{font-size:.65rem;color:#666;text-transform:uppercase;letter-spacing:1px}
+  .val{font-size:2.2rem;font-weight:700;margin:4px 0 10px}
+  .bar{height:4px;background:#222;border-radius:2px}
+  .fill{height:100%;background:#aaa;border-radius:2px;transition:width .3s} .fill.dim{background:#666}
+  canvas{width:100%;display:block}
+  .legend{display:flex;gap:12px;margin-top:8px;font-size:.65rem;color:#666}
+  .dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px}
+</style></head>
 <body>
-<h1>System Monitor</h1>
-<div class="cards">
-  <div class="card"><div class="label">CPU</div><div class="value cpu-val" id="cpu">--</div></div>
-  <div class="card"><div class="label">RAM</div><div class="value ram-val" id="ram">--</div></div>
-</div>
-<canvas id="chart" width="720" height="260"></canvas>
+  <header><h1>System Monitor</h1><span class="sub" id="uptime"></span></header>
+  <div class="row">
+    <div class="box">
+      <div class="label">CPU <span class="sub" id="cc"></span></div>
+      <div class="val" id="cpu">--</div>
+      <div class="bar"><div class="fill" id="cb" style="width:0"></div></div>
+    </div>
+    <div class="box">
+      <div class="label">RAM <span class="sub" id="mi"></span></div>
+      <div class="val" id="ram">--</div>
+      <div class="bar"><div class="fill dim" id="rb" style="width:0"></div></div>
+    </div>
+  </div>
+  <div class="box">
+    <div class="label" style="margin-bottom:10px">History</div>
+    <canvas id="chart" width="800" height="200"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:#ccc"></i>CPU</span>
+      <span><i class="dot" style="background:#555"></i>RAM</span>
+    </div>
+  </div>
 <script>
-const canvas=document.getElementById("chart"),ctx=canvas.getContext("2d");
-let history=[];
-function draw(){
-  const W=canvas.width,H=canvas.height,pad=32,gw=W-pad*2,gh=H-pad*2;
-  ctx.clearRect(0,0,W,H);
-  // grid lines
-  ctx.strokeStyle="#2a2d3a";ctx.lineWidth=1;
-  for(let i=0;i<=4;i++){let y=pad+gh*i/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(pad+gw,y);ctx.stroke();
-    ctx.fillStyle="#555";ctx.font="11px system-ui";ctx.fillText((100-25*i)+"%",4,y+4)}
-  if(history.length<2)return;
-  const n=history.length,step=gw/(n-1);
-  function line(key,color){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2;
-    history.forEach((p,i)=>{let x=pad+i*step,y=pad+gh*(1-p[key]/100);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
-  line("cpu","#4fc3f7");line("ram","#ab47bc");
-  // legend
-  ctx.font="12px system-ui";
-  ctx.fillStyle="#4fc3f7";ctx.fillText("— CPU",pad,H-8);
-  ctx.fillStyle="#ab47bc";ctx.fillText("— RAM",pad+60,H-8);
-}
-async function poll(){
-  try{const r=await fetch("/api/stats"),d=await r.json();
-    document.getElementById("cpu").textContent=d.cpu.toFixed(1)+"%";
-    document.getElementById("ram").textContent=d.ram.toFixed(1)+"%";
-    history=d.history}catch(e){}
-  draw();
-}
-setInterval(poll,2000);poll();
+  var cv=document.getElementById('chart'), cx=cv.getContext('2d'), hist=[];
+  var $=function(id){return document.getElementById(id)};
+  function draw() {
+    var W=cv.width, H=cv.height, p=32, gw=W-p*2, gh=H-p-16;
+    cx.clearRect(0,0,W,H); cx.strokeStyle='#222'; cx.lineWidth=1; cx.fillStyle='#444'; cx.font='10px system-ui';
+    for(var i=0;i<=4;i++){var y=p+gh*i/4;cx.beginPath();cx.moveTo(p,y);cx.lineTo(p+gw,y);cx.stroke();cx.fillText((100-25*i)+'%',2,y+4)}
+    if(hist.length<2)return;
+    var n=hist.length, step=gw/(n-1), now=hist[n-1].ts;
+    cx.fillStyle='#333'; cx.font='9px system-ui';
+    for(var i=0;i<n;i+=Math.max(1,n/5|0)) cx.fillText('-'+(now-hist[i].ts|0)+'s',p+i*step-6,H-2);
+    cx.fillText('now',p+gw-14,H-2);
+    function ln(k,c){cx.beginPath();cx.strokeStyle=c;cx.lineWidth=2;
+      hist.forEach(function(pt,i){var x=p+i*step,y=p+gh*(1-pt[k]/100);if(!i){cx.moveTo(x,y);return}
+        var px=p+(i-1)*step,py=p+gh*(1-hist[i-1][k]/100);cx.bezierCurveTo((px+x)/2,py,(px+x)/2,y,x,y)});cx.stroke()}
+    ln('cpu','#ccc'); ln('ram','#555');
+  }
+  async function poll(){try{var d=await(await fetch('/api/stats')).json();
+    $('cpu').textContent=d.cpu.toFixed(1)+'%'; $('ram').textContent=d.ram.toFixed(1)+'%';
+    $('cb').style.width=d.cpu+'%'; $('rb').style.width=d.ram+'%';
+    var s=d.uptime,u=[];if(s/86400|0)u.push((s/86400|0)+'d');if(s%86400/3600|0)u.push((s%86400/3600|0)+'h');u.push((s%3600/60|0)+'m');
+    $('uptime').textContent=u.join(' '); $('cc').textContent=d.cores.length+' cores';
+    $('mi').textContent=d.mem.used+'/'+d.mem.total+' GB'; hist=d.history}catch(e){}draw()}
+  setInterval(poll,2000); poll();
 </script>
-</body>
-</html>
+</body></html>

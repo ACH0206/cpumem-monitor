@@ -1,0 +1,55 @@
+---
+- name: Deploy CPUMEM monitor
+  hosts: servers
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yml
+
+  tasks:
+    - name: Create app directory
+      file:
+        path: '{{ app_remote_dir }}'
+        state: directory
+        mode: '0755'
+
+    - name: Copy project files
+      copy:
+        src: '{{ item.src }}'
+        dest: '{{ app_remote_dir }}/{{ item.dest }}'
+        mode: '0644'
+      loop:
+        - { src: '../core.py', dest: 'core.py' }
+        - { src: '../Dockerfile', dest: 'Dockerfile' }
+        - { src: '../docker-compose.yaml', dest: 'docker-compose.yaml' }
+        - { src: '../prometheus.yml', dest: 'prometheus.yml' }
+        - { src: '../requirements.txt', dest: 'requirements.txt' }
+
+    - name: Copy templates directory
+      copy:
+        src: '../templates/'
+        dest: '{{ app_remote_dir }}/templates/'
+        mode: '0644'
+
+    - name: Build and start containers
+      command: docker compose up -d --build
+      args:
+        chdir: '{{ app_remote_dir }}'
+
+    - name: Verify containers are running
+      command: docker compose ps
+      args:
+        chdir: '{{ app_remote_dir }}'
+      register: compose_ps
+      changed_when: false
+
+    - name: Show running containers
+      debug:
+        var: compose_ps.stdout_lines
+
+    - name: Print access URLs
+      debug:
+        msg:
+          - 'Dashboard:  http://{{ inventory_hostname }}:5000'
+          - 'Prometheus: http://{{ inventory_hostname }}:9090'
+          - 'Metrics:    http://{{ inventory_hostname }}:9100'
