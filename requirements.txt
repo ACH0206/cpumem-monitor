@@ -1,0 +1,4 @@
+Psutil
+Flask
+prometheus-client
+gunicorn

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CPU &amp; RAM Monitor</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0f1117;color:#e0e0e0;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:24px}
+  h1{font-size:1.4rem;margin-bottom:18px;color:#8b9dc3}
+  .cards{display:flex;gap:16px;margin-bottom:20px}
+  .card{background:#1a1d28;border-radius:10px;padding:18px 28px;text-align:center;min-width:140px}
+  .card .label{font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:#666}
+  .card .value{font-size:2.2rem;font-weight:700;margin-top:4px}
+  .cpu-val{color:#4fc3f7}.ram-val{color:#ab47bc}
+  canvas{background:#1a1d28;border-radius:10px;max-width:720px;width:100%}
+</style>
+</head>
+<body>
+<h1>System Monitor</h1>
+<div class="cards">
+  <div class="card"><div class="label">CPU</div><div class="value cpu-val" id="cpu">--</div></div>
+  <div class="card"><div class="label">RAM</div><div class="value ram-val" id="ram">--</div></div>
+</div>
+<canvas id="chart" width="720" height="260"></canvas>
+<script>
+const canvas=document.getElementById("chart"),ctx=canvas.getContext("2d");
+let history=[];
+function draw(){
+  const W=canvas.width,H=canvas.height,pad=32,gw=W-pad*2,gh=H-pad*2;
+  ctx.clearRect(0,0,W,H);
+  // grid lines
+  ctx.strokeStyle="#2a2d3a";ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){let y=pad+gh*i/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(pad+gw,y);ctx.stroke();
+    ctx.fillStyle="#555";ctx.font="11px system-ui";ctx.fillText((100-25*i)+"%",4,y+4)}
+  if(history.length<2)return;
+  const n=history.length,step=gw/(n-1);
+  function line(key,color){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2;
+    history.forEach((p,i)=>{let x=pad+i*step,y=pad+gh*(1-p[key]/100);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
+  line("cpu","#4fc3f7");line("ram","#ab47bc");
+  // legend
+  ctx.font="12px system-ui";
+  ctx.fillStyle="#4fc3f7";ctx.fillText("— CPU",pad,H-8);
+  ctx.fillStyle="#ab47bc";ctx.fillText("— RAM",pad+60,H-8);
+}
+async function poll(){
+  try{const r=await fetch("/api/stats"),d=await r.json();
+    document.getElementById("cpu").textContent=d.cpu.toFixed(1)+"%";
+    document.getElementById("ram").textContent=d.ram.toFixed(1)+"%";
+    history=d.history}catch(e){}
+  draw();
+}
+setInterval(poll,2000);poll();
+</script>
+</body>
+</html>
